@@ -1,38 +1,116 @@
+
 import streamlit as st
-from dotenv import load_dotenv
-from langchain_groq import ChatGroq
-from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 
-load_dotenv()
+from langchain_core.messages import HumanMessage, AIMessage
+from studybuddy.chat import chat
+from studybuddy.chains import study_chain, make_flashcards
 
-st.set_page_config(page_title="StudyBuddy AI", page_icon="📚")
+# Page settings
+st.set_page_config(
+    page_title="StudyBuddy AI",
+    page_icon="📚",
+    layout="wide"
+)
+
 st.title("📚 StudyBuddy AI")
+st.write("Your friendly AI study assistant!")
 
-MODES = {
-    "Concept Explainer": "You are StudyBuddy, a patient tutor. Explain topics simply with real-world analogies and clear examples.",
-    "Quiz Master": "You are StudyBuddy, a quiz coach. Ask the user one multiple-choice or short-answer question at a time on their topic, wait for their answer, grade it, and then ask the next question.",
-    "Notes Summarizer": "You are StudyBuddy. Turn any notes or text the user pastes into concise bullet points, key takeaways, and 3 flashcards."
-}
+# Initialize session state
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
 
-mode = st.sidebar.selectbox("Choose Study Mode", list(MODES.keys()))
+if "display_messages" not in st.session_state:
+    st.session_state.display_messages = []
 
-if st.sidebar.button("Clear Chat") or st.session_state.get("current_mode") != mode:
-    st.session_state.current_mode = mode
-    st.session_state.messages = [SystemMessage(content=MODES[mode])]
+# Sidebar
+st.sidebar.title("Study Tools")
 
-llm = ChatGroq(model="openai/gpt-oss-120b", temperature=0.7, max_tokens=2048)
+topic = st.sidebar.text_input("Enter a study topic")
 
-for msg in st.session_state.messages[1:]:
-    role = "user" if isinstance(msg, HumanMessage) else "assistant"
-    with st.chat_message(role):
-        st.markdown(msg.content)
+# Explain button
+if st.sidebar.button("Explain Topic"):
+    if topic.strip():
+        with st.spinner("Preparing your explanation..."):
+            try:
+                result = study_chain.invoke({
+                    "topic": topic,
+                    "level": "college"
+                })
+                st.session_state.explanation = result
+            except Exception as e:
+                st.sidebar.error(f"Error: {e}")
+    else:
+        st.sidebar.warning("Please enter a topic first.")
 
-if prompt := st.chat_input("Ask a question, pick a quiz topic, or paste notes..."):
-    st.session_state.messages.append(HumanMessage(content=prompt))
+# Show explanation
+if "explanation" in st.session_state:
+    st.subheader("Topic Explanation and Revision Points")
+    st.write(st.session_state.explanation)
+
+st.sidebar.divider()
+
+# Flashcards button
+if st.sidebar.button("Generate Flashcards"):
+    if topic.strip():
+        with st.spinner("Creating flashcards..."):
+            try:
+                st.session_state.flashcards = make_flashcards(topic)
+            except Exception as e:
+                st.sidebar.error(f"Error: {e}")
+    else:
+        st.sidebar.warning("Please enter a topic first.")
+
+# Display flashcards
+if "flashcards" in st.session_state:
+    st.subheader(f"Flashcards: {st.session_state.flashcards.topic}")
+
+    for index, card in enumerate(st.session_state.flashcards.cards):
+        with st.expander(f"Flashcard {index + 1}: {card.question}"):
+            st.write("**Answer:**")
+            st.write(card.answer)
+
+st.sidebar.divider()
+
+# Clear chat button
+if st.sidebar.button("Clear Chat"):
+    st.session_state.chat_history = []
+    st.session_state.display_messages = []
+    st.rerun()
+
+# Chat section
+st.header("Chat with StudyBuddy")
+
+# Display previous messages
+for message in st.session_state.display_messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+# Chat input
+if prompt := st.chat_input("Ask StudyBuddy a question..."):
+
+    st.session_state.display_messages.append({
+        "role": "user",
+        "content": prompt
+    })
+
     with st.chat_message("user"):
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
-        response = llm.invoke(st.session_state.messages)
-        st.markdown(response.content)
-    st.session_state.messages.append(AIMessage(content=response.content))
+        with st.spinner("StudyBuddy is thinking..."):
+            try:
+                reply, updated_history = chat(
+                    st.session_state.chat_history,
+                    prompt
+                )
+
+                st.session_state.chat_history = updated_history
+                st.markdown(reply)
+
+                st.session_state.display_messages.append({
+                    "role": "assistant",
+                    "content": reply
+                })
+
+            except Exception as e:
+                st.error(f"Something went wrong: {e}")
