@@ -39,6 +39,7 @@ def make_flashcards(topic):
     return result
 
 
+
 # DAY 5: Quiz generator
 def make_quiz(topic):
     quiz_maker = llm.with_structured_output(QuizSet)
@@ -50,3 +51,51 @@ def make_quiz(topic):
     )
 
     return result
+
+
+
+# DAY 8: Document summarization
+summarise_prompt = ChatPromptTemplate.from_template(
+    "Summarise the following notes in 5 simple bullet points. "
+    "Use beginner-friendly language.\n\n{text}"
+)
+
+summarise_chain = summarise_prompt | llm | StrOutputParser()
+
+# DAY 8: Map-Reduce summarization
+
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+# Map: Summarize each small chunk
+map_prompt = ChatPromptTemplate.from_template(
+    "Summarize this part of the document in simple words:\n\n{text}"
+)
+
+map_chain = map_prompt | llm | StrOutputParser()
+
+# Reduce: Combine all small summaries
+reduce_prompt = ChatPromptTemplate.from_template(
+    "Combine these summaries into one clear summary "
+    "using simple bullet points:\n\n{text}"
+)
+
+reduce_chain = reduce_prompt | llm | StrOutputParser()
+
+
+def map_reduce_summary(documents):
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=500,
+        chunk_overlap=50
+    )
+
+    chunks = splitter.split_documents(documents)
+
+    summaries = map_chain.batch(
+        [{"text": chunk.page_content} for chunk in chunks]
+    )
+
+    final_summary = reduce_chain.invoke({
+        "text": "\n\n".join(summaries)
+    })
+
+    return final_summary

@@ -3,8 +3,14 @@ import streamlit as st
 
 from langchain_core.messages import HumanMessage, AIMessage
 from studybuddy.chat import chat
-from studybuddy.chains import study_chain, make_flashcards
+from studybuddy.chains import (
+    study_chain,
+    make_flashcards,
+    summarise_chain,
+    map_reduce_summary
+)
 
+from studybuddy.loaders import load_all
 # Page settings
 st.set_page_config(
     page_title="StudyBuddy AI",
@@ -48,6 +54,29 @@ if "explanation" in st.session_state:
     st.write(st.session_state.explanation)
 
 st.sidebar.divider()
+
+# Document summarization button
+if st.sidebar.button("Summarise My Notes"):
+    with st.spinner("Loading and summarising your notes..."):
+        try:
+            documents = load_all("data")
+
+            if documents:
+                result = map_reduce_summary(documents)
+                st.session_state.document_summary = result
+            else:
+                st.sidebar.warning("No PDF or TXT files found in data folder.")
+
+        except Exception as e:
+            st.sidebar.error(f"Error: {e}")
+
+# Display document summary
+if "document_summary" in st.session_state:
+    st.subheader("Your Notes Summary")
+    st.write(st.session_state.document_summary)
+
+st.sidebar.divider()
+
 
 # Flashcards button
 if st.sidebar.button("Generate Flashcards"):
