@@ -1,0 +1,206 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -272,
+        -16
+      ],
+      "id": "649d3f00-d110-4a72-a219-9d25d202c207",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://en.wikipedia.org/api/rest_v1/page/summary/Transformer_(deep_learning_architecture)",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -96,
+        -16
+      ],
+      "id": "c981f0ef-2204-4427-954a-f1e97327459e",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b72f9fd5-4e0c-489b-92eb-1f5d88b2e76f",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "f16e27a1-159c-4349-84f1-2d3c4d5351d7",
+              "name": "extract",
+              "value": "={{ $json.extract.slice(0, 800) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        128,
+        -16
+      ],
+      "id": "17a3d3fc-bd11-42c2-bf42-103aa87f2103",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI study assistant.\n\nRead this study material:\n\n{{$json.extract}}\n\nExplain the important concepts in simple English.\n\nProvide:\n1. Short introduction\n2. Important points\n3. Key definitions\n4. Short summary",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        352,
+        -16
+      ],
+      "id": "e2bf5087-bc42-4906-a8a9-e05b91430db5",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        288,
+        192
+      ],
+      "id": "7d10bfde-0167-4011-ad9b-25f8f87392b2",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "O6beNPOpLrvcn8nT",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "path": "aa7287dc-2a32-4f17-b869-0d8a4ddcff50",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        240
+      ],
+      "id": "165ea86b-4452-4ee5-bbf2-f0789875a134",
+      "name": "Webhook",
+      "webhookId": "aa7287dc-2a32-4f17-b869-0d8a4ddcff50"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"study_notes\":\"={{ $json.text }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        688,
+        -16
+      ],
+      "id": "29ce86de-67a2-4f66-b3ad-b1407644e2aa",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "362f580f-1835-4954-a2fb-36cc0540bb82",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f0270d9239d0bd40a394230c06c37aa9ffcf178478771537bb4fa6d44e021817"
+  },
+  "nodeGroups": [],
+  "id": "z3C9hPUNvugg00M3",
+  "tags": []
+}
